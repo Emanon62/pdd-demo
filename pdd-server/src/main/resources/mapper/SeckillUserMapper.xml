@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.SeckillUserMapper">
+
+    <update id="updateStock">
+        update flash_sale
+        set flash_stock = flash_stock - #{quantity}
+        where id = #{id}
+          and flash_stock >= #{quantity}
+    </update>
+
+    <update id="increaseStock">
+        update flash_sale
+        set flash_stock = flash_stock + #{quantity}
+        where id = #{id}
+    </update>
+
+    <!-- 查询启用状态的秒杀活动列表 -->
+    <select id="selectActiveList" resultType="com.pdd.vo.SeckillVO">
+        select fs.id,
+               fs.product_id      as productId,
+               p.name             as productName,
+               p.main_image       as productImage,
+               p.price            as originalPrice,
+               fs.flash_price     as flashPrice,
+               fs.flash_stock     as flashStock,
+               fs.limit_per_user  as limitPerUser,
+               fs.start_time      as startTime,
+               fs.end_time        as endTime,
+               fs.status
+        from flash_sale fs
+                 inner join product p on fs.product_id = p.id
+        where fs.status = 1
+          and fs.deleted = 0
+          and p.deleted = 0
+        order by fs.start_time asc
+    </select>
+
+    <select id="selectById" resultType="com.pdd.entity.Seckill">
+        select * from flash_sale where id = #{id}
+    </select>
+
+    <!-- 查询秒杀活动详情（JOIN 商品表，用于创建秒杀订单快照） -->
+    <select id="selectDetailById" resultType="com.pdd.vo.SeckillVO">
+        select fs.id,
+               fs.product_id      as productId,
+               p.name             as productName,
+               p.main_image       as productImage,
+               p.price            as originalPrice,
+               fs.flash_price     as flashPrice,
+               fs.flash_stock     as flashStock,
+               fs.limit_per_user  as limitPerUser,
+               fs.start_time      as startTime,
+               fs.end_time        as endTime,
+               fs.status
+        from flash_sale fs
+                 inner join product p on fs.product_id = p.id
+        where fs.id = #{id}
+          and fs.deleted = 0
+          and p.deleted = 0
+    </select>
+
+</mapper>

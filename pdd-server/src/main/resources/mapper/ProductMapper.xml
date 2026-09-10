@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.ProductMapper">
+    <!-- 动态插入：必填字段始终写入，可选字段仅在非 null 时写入 -->
+    <insert id="insert" parameterType="com.pdd.entity.Product" useGeneratedKeys="true" keyProperty="id">
+        insert into product
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            name,
+            category_id,
+            price,
+            stock,
+            status,
+            create_time,
+            update_time,
+            deleted,
+            <if test="description != null">description,</if>
+            <if test="detail != null">detail,</if>
+            <if test="mainImage != null">main_image,</if>
+            <if test="images != null">images,</if>
+            <if test="sales != null">sales,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            #{name},
+            #{categoryId},
+            #{price},
+            #{stock},
+            #{status},
+            #{createTime},
+            #{updateTime},
+            #{deleted},
+            <if test="description != null">#{description},</if>
+            <if test="detail != null">#{detail},</if>
+            <if test="mainImage != null">#{mainImage},</if>
+            <if test="images != null">#{images},</if>
+            <if test="sales != null">#{sales},</if>
+        </trim>
+    </insert>
+
+    <!-- 分页查询商品列表 -->
+    <select id="selectPage" resultType="com.pdd.entity.Product">
+        select id, name, category_id, price, stock, description, main_image, sales, status, create_time
+        from product
+        where status = 1 and deleted = 0
+        <if test="categoryId != null">
+            and (category_id = #{categoryId}
+                 or category_id in (select id from category where parent_id = #{categoryId} and status = 1))
+        </if>
+        order by ${sort} ${order}
+        limit #{offset}, #{limit}
+    </select>
+
+    <!-- 统计商品总数 -->
+    <select id="countPage" resultType="long">
+        select count(*)
+        from product
+        where status = 1 and deleted = 0
+        <if test="categoryId != null">
+            and (category_id = #{categoryId}
+                 or category_id in (select id from category where parent_id = #{categoryId} and status = 1))
+        </if>
+    </select>
+
+    <!-- 模糊搜索商品（LIKE 实现，支持任意长度关键词和部分匹配） -->
+    <select id="searchByKeyword" resultType="com.pdd.entity.Product">
+        select id, name, category_id, price, stock, description, main_image, sales, status, create_time
+        from product
+        where status = 1 and deleted = 0
+          and (name like concat('%', #{keyword}, '%') or description like concat('%', #{keyword}, '%'))
+        order by sales desc
+        limit #{offset}, #{limit}
+    </select>
+
+    <!-- 统计搜索结果总数 -->
+    <select id="countSearch" resultType="long">
+        select count(*)
+        from product
+        where status = 1 and deleted = 0
+          and (name like concat('%', #{keyword}, '%') or description like concat('%', #{keyword}, '%'))
+    </select>
+
+    <!-- 查询商品详情 -->
+    <select id="selectById" resultType="com.pdd.entity.Product">
+        select id, name, category_id, price, stock, description, detail,
+               main_image, images, sales, status, create_time, update_time
+        from product
+        where id = #{id} and status = 1 and deleted = 0
+    </select>
+
+    <!-- 查询分类名称 -->
+    <select id="selectCategoryNameById" resultType="string">
+        select name from category where id = #{categoryId}
+    </select>
+
+    <!-- 随机分页查询上架商品（首页使用） -->
+    <select id="selectRandom" resultType="com.pdd.entity.Product">
+        select id, name, category_id, price, stock, description, main_image, sales, status, create_time
+        from product
+        where status = 1 and deleted = 0
+        order by rand()
+        limit #{offset}, #{limit}
+    </select>
+
+    <!-- 统计全部上架商品总数 -->
+    <select id="countAll" resultType="long">
+        select count(*)
+        from product
+        where status = 1 and deleted = 0
+    </select>
+
+    <!-- 下单后销量增加、库存减少（库存不足时影响行数为0） -->
+    <update id="increaseSalesAndDecreaseStock">
+        update product
+        set sales = sales + #{quantity},
+            stock = stock - #{quantity}
+        where id = #{productId} and stock &gt;= #{quantity} and status = 1 and deleted = 0
+    </update>
+
+    <!-- 取消订单后销量减少、库存增加（回补库存） -->
+    <update id="decreaseSalesAndIncreaseStock">
+        update product
+        set sales = sales - #{quantity},
+            stock = stock + #{quantity}
+        where id = #{productId}
+    </update>
+    <update id="updateById">
+        update product
+        <trim prefix="set" suffixOverrides=",">
+            <if test="name != null">name = #{name},</if>
+            <if test="categoryId != null">category_id = #{categoryId},</if>
+            <if test="price != null">price = #{price},</if>
+            <if test="stock != null">stock = #{stock},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="detail != null">detail = #{detail},</if>
+            <if test="mainImage != null">main_image = #{mainImage},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="sales != null">sales = #{sales},</if>
+            <if test="deleted != null">deleted = #{deleted},</if>
+            update_time = #{updateTime}
+        </trim>
+        where id = #{id}
+    </update>
+    <!-- 后台根据ID查询商品详情（排除软删除，不过滤状态，便于编辑回显下架商品） -->
+    <select id="selectAdminById" resultType="com.pdd.entity.Product">
+        select id, name, category_id, price, stock, description, detail,
+               main_image, images, sales, status, create_time, update_time
+        from product
+        where id = #{id} and deleted = 0
+    </select>
+    <!-- 判断指定分类下是否存在未软删除的商品 -->
+    <select id="existsByCategoryId" resultType="boolean">
+        select exists(select 1 from product where category_id = #{categoryId})
+    </select>
+
+    <!-- 后台分页查询商品列表（可按分类、状态、名称关键词筛选，排除软删除商品） -->
+    <select id="selectAdminPage" resultType="com.pdd.entity.Product">
+        select p.id, p.name, p.category_id, c.name as category_name,
+               p.price, p.stock, p.sales, p.main_image, p.status,
+               p.create_time, p.update_time
+        from product p
+        left join category c on p.category_id = c.id
+        where p.deleted = 0
+        <if test="categoryId != null">
+            and p.category_id = #{categoryId}
+        </if>
+        <if test="status != null">
+            and p.status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            and p.name like concat('%', #{keyword}, '%')
+        </if>
+        order by p.create_time desc, p.id desc
+        limit #{offset}, #{limit}
+    </select>
+
+    <!-- 后台统计商品总数（可按分类、状态、名称关键词筛选，排除软删除商品） -->
+    <select id="countAdminPage" resultType="long">
+        select count(*)
+        from product p
+        where p.deleted = 0
+        <if test="categoryId != null">
+            and p.category_id = #{categoryId}
+        </if>
+        <if test="status != null">
+            and p.status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            and p.name like concat('%', #{keyword}, '%')
+        </if>
+    </select>
+</mapper>

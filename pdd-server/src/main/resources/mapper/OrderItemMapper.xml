@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.OrderItemMapper">
+
+    <insert id="insert" parameterType="com.pdd.entity.OrderItem" useGeneratedKeys="true" keyProperty="id">
+        insert into order_item (order_id, order_no, product_id, product_name, product_image, price, quantity, total_amount, is_flash_sale, create_time)
+        values (#{orderId}, #{orderNo}, #{productId}, #{productName}, #{productImage}, #{price}, #{quantity}, #{totalAmount}, #{isFlashSale}, #{createTime})
+    </insert>
+
+    <select id="selectByOrderIds" resultType="com.pdd.entity.OrderItem">
+        select id, order_id, order_no, product_id, product_name, product_image, price, quantity, total_amount, is_flash_sale, create_time
+        from order_item
+        where order_id in
+        <foreach collection="orderIds" item="oid" open="(" separator="," close=")">
+            #{oid}
+        </foreach>
+        order by id asc
+    </select>
+
+    <select id="selectByOrderIdAndProductId" resultType="com.pdd.entity.OrderItem">
+        select id, order_id, order_no, product_id, product_name, product_image, price, quantity, total_amount, is_flash_sale, create_time
+        from order_item
+        where order_id = #{orderId} and product_id = #{productId}
+        limit 1
+    </select>
+
+</mapper>

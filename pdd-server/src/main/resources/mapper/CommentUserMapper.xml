@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.CommentUserMapper">
+
+    <insert id="insert" parameterType="com.pdd.entity.Comment" useGeneratedKeys="true" keyProperty="id">
+        insert into product_review (product_id, user_id, parent_id, reply_to_id, reply_to_user_id,
+                                    order_id, order_no, star, content, images, create_time, deleted)
+        values (#{productId}, #{userId}, #{parentId}, #{replyToId}, #{replyToUserId},
+                #{orderId}, #{orderNo}, #{star}, #{content}, #{images}, #{createTime}, #{deleted})
+    </insert>
+
+    <select id="selectPage" resultType="com.pdd.entity.Comment">
+        select id, product_id, user_id, parent_id, reply_to_id, reply_to_user_id,
+               order_id, order_no, star, content, images, create_time, deleted
+        from product_review
+        where product_id = #{productId} and parent_id = 0 and deleted = 0
+        order by create_time desc
+        limit #{offset}, #{limit}
+    </select>
+
+    <select id="countByProductId" resultType="long">
+        select count(*)
+        from product_review
+        where product_id = #{productId} and parent_id = 0 and deleted = 0
+    </select>
+
+    <select id="selectRepliesByParentIds" resultType="com.pdd.entity.Comment">
+        select id, product_id, user_id, parent_id, reply_to_id, reply_to_user_id,
+               order_id, order_no, star, content, images, create_time, deleted
+        from product_review
+        where parent_id in
+        <foreach collection="parentIds" item="pid" open="(" separator="," close=")">
+            #{pid}
+        </foreach>
+        and deleted = 0
+        order by create_time asc
+    </select>
+
+</mapper>

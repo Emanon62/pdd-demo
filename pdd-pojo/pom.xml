@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- ========== 继承父工程（不是 spring-boot-starter-parent） ========== -->
+    <parent>
+        <groupId>com.pdd</groupId>
+        <artifactId>pdd-system</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <!-- ========== 子模块坐标 ========== -->
+    <artifactId>pdd-pojo</artifactId>
+    <name>pdd-pojo</name>
+    <description>实体类、DTO、枚举模块（无业务逻辑）</description>
+
+    <dependencies>
+        <!-- Lombok（实体类必备） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Validation 注解（@NotNull, @NotBlank 等） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- 测试 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <!-- ========== 库模块，禁用 spring-boot-maven-plugin ========== -->
+    <!-- 不配置 build/plugins，会从父工程 pluginManagement 继承 maven-compiler-plugin -->
+
+</project>

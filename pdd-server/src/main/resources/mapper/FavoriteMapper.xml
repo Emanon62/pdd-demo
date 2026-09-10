@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.FavoriteMapper">
+
+    <insert id="insert" parameterType="com.pdd.entity.Favorite" useGeneratedKeys="true" keyProperty="id">
+        insert into product_favorite (user_id, product_id, create_time)
+        values (#{userId}, #{productId}, #{createTime})
+    </insert>
+
+    <delete id="deleteByUserIdAndProductId">
+        delete from product_favorite
+        where user_id = #{userId} and product_id = #{productId}
+    </delete>
+
+    <select id="selectByUserIdAndProductId" resultType="com.pdd.entity.Favorite">
+        select id, user_id, product_id, create_time
+        from product_favorite
+        where user_id = #{userId} and product_id = #{productId}
+    </select>
+
+    <select id="selectAllByUserId" resultType="com.pdd.entity.Favorite">
+        select id, user_id, product_id, create_time
+        from product_favorite
+        where user_id = #{userId}
+        order by create_time desc
+    </select>
+
+    <!-- 分页查询用户收藏商品列表 -->
+    <select id="selectPage" resultType="com.pdd.vo.FavoriteVO">
+        select f.id,
+               f.product_id as productId,
+               p.name        as productName,
+               p.main_image  as productImage,
+               p.price,
+               p.stock,
+               p.status,
+               f.create_time as createTime
+        from product_favorite f
+                 inner join product p on f.product_id = p.id
+        where f.user_id = #{userId}
+          and p.deleted = 0
+        order by f.create_time desc
+        limit #{offset}, #{limit}
+    </select>
+
+    <!-- 统计用户收藏商品数量 -->
+    <select id="countByUserId" resultType="long">
+        select count(*)
+        from product_favorite f
+                 inner join product p on f.product_id = p.id
+        where f.user_id = #{userId}
+          and p.deleted = 0
+    </select>
+
+</mapper>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.CategoryMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into category (name, parent_id, level, sort_order, icon, status, create_time, update_time)
+        values (#{name}, #{parentId}, #{level}, #{sortOrder}, #{icon}, #{status}, #{createTime}, #{updateTime})
+    </insert>
+    <delete id="deleteById">
+        delete from category
+        where id = #{id}
+    </delete>
+    <select id="selectAllEnabled" resultType="com.pdd.entity.Category">
+        select id, name, parent_id, level, sort_order, icon, status
+        from category
+        where status = 1
+        order by level asc, sort_order asc
+    </select>
+
+    <!-- 分页查询分类列表（后台，可按层级、状态筛选） -->
+    <select id="selectPage" resultType="com.pdd.entity.Category">
+        select id, name, parent_id, level, sort_order, icon, status, create_time, update_time
+        from category
+        <where>
+            <if test="level != null">and level = #{level}</if>
+            <if test="status != null">and status = #{status}</if>
+        </where>
+        order by level asc, sort_order asc, id asc
+        limit #{offset}, #{limit}
+    </select>
+
+    <!-- 统计分类总数（后台，可按层级、状态筛选） -->
+    <select id="countPage" resultType="long">
+        select count(*)
+        from category
+        <where>
+            <if test="level != null">and level = #{level}</if>
+            <if test="status != null">and status = #{status}</if>
+        </where>
+    </select>
+    <!-- 根据ID查询分类 -->
+    <select id="selectById" resultType="com.pdd.entity.Category">
+        select id, name, parent_id, level, sort_order, icon, status, create_time, update_time
+        from category
+        where id = #{id}
+    </select>
+    <select id="selectByParentId" resultType="com.pdd.entity.Category">
+        select id, name, parent_id, level, sort_order, icon, status, create_time, update_time
+        from category
+        where parent_id = #{parentId}
+    </select>
+    <!-- 根据ID动态更新分类（只更新传入的非空字段） -->
+    <update id="updateById">
+        update category
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="parentId != null">parent_id = #{parentId},</if>
+            <if test="level != null">level = #{level},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            <if test="icon != null">icon = #{icon},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = #{updateTime}
+        </set>
+        where id = #{id}
+    </update>
+</mapper>

@@ -1,0 +1,42 @@
+server:
+  port: 8088
+  address: 0.0.0.0
+
+spring:
+  profiles:
+    active: dev
+  application:
+    name: pdd-server
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+  datasource:
+    driver-class-name: ${pdd.datasource.driver-class-name}
+    url: jdbc:mysql://${pdd.datasource.host}:${pdd.datasource.port}/${pdd.datasource.database}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8
+    username: ${pdd.datasource.username}
+    password: ${pdd.datasource.password}
+  data:
+    redis:
+      host: ${pdd.redis.host}
+      port: ${pdd.redis.port}
+      password: ${pdd.redis.password}
+      database: ${pdd.redis.database}
+  rabbitmq:
+    host: ${pdd.rabbitmq.host}
+    port: ${pdd.rabbitmq.port}
+    username: ${pdd.rabbitmq.username}
+    password: ${pdd.rabbitmq.password}
+    virtual-host: ${pdd.rabbitmq.virtual-host}
+
+pdd:
+  jwt:
+    secret: ${PDD_JWT_SECRET:pdd-secret-key-must-be-at-least-256-bits-long!!}
+    expiration: 7200000  # 2小时（毫秒），与 Redis TOKEN_TTL 保持一致
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.pdd.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

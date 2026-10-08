@@ -35,7 +35,7 @@ public class CartJsonUtil {
      */
     public static CartItem parse(String json) {
         try {
-            return MAPPER.readValue(json, CartItem.class);
+            return MAPPER.readValue(json, CartItem.class);// 反序列化JSON为CartItem对象
         } catch (JsonProcessingException e) {
             log.error("解析购物车JSON失败，json={}", json, e);
             return null;

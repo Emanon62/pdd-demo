@@ -24,7 +24,9 @@ public class SeckillConsumer {
     private SeckillUserService seckillUserService;
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
-
+    /**
+     * 消费秒杀队列消息
+     */
     @RabbitHandler
     public void consume(SeckillMessage message) {
         // 幂等：同一消息只处理一次，防 MQ 重复投递导致重复下单或重复回滚

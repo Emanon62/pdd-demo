@@ -16,6 +16,9 @@ spring:
     url: jdbc:mysql://${pdd.datasource.host}:${pdd.datasource.port}/${pdd.datasource.database}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8
     username: ${pdd.datasource.username}
     password: ${pdd.datasource.password}
+    hikari:
+      maximum-pool-size: 20   # 消费者并发线程数要 ≤ 此值，避免抢 DB 连接
+      minimum-idle: 5
   data:
     redis:
       host: ${pdd.redis.host}
@@ -28,6 +31,12 @@ spring:
     username: ${pdd.rabbitmq.username}
     password: ${pdd.rabbitmq.password}
     virtual-host: ${pdd.rabbitmq.virtual-host}
+    listener:
+      simple:
+        concurrency: 10     # 并发消费者线程数
+        max-concurrency: 10 # 最大并发，别超过 HikariCP maximum-pool-size（默认10）
+        prefetch: 10        # 每个线程预取数量
+        acknowledge-mode: auto  # 自动确认：正常返回 ack，抛异常 requeue（不要用 manual，消费者里没写 basicAck 会消息风暴）
 
 pdd:
   jwt:

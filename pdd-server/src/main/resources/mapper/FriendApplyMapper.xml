@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.FriendApplyMapper">
+    <insert id="insert">
+        insert into user_friend_apply (apply_user_id, target_user_id, status, `deleted`, create_time, update_time)
+        values (#{applyUserId}, #{targetUserId}, #{status}, #{deleteStatus}, #{createTime}, #{updateTime})
+            on duplicate key update
+                                 status = values(status),
+                                 `deleted` = values(`deleted`),
+                                 create_time = values(create_time),
+                                 update_time = values(update_time)
+    </insert>
+    <update id="updateById">
+        update user_friend_apply
+        set status = #{status}, `deleted` = #{deleteStatus}, update_time = #{updateTime}
+        where id = #{id}
+    </update>
+    <select id="queryByUserIdAndTargetUserId" resultType="com.pdd.entity.UserFriendApply">
+        select * from user_friend_apply
+        where apply_user_id = #{userId} and target_user_id = #{targetUserId} and `deleted` = 0
+    </select>
+    <select id="getFriendApplyList" resultType="com.pdd.vo.ViewFriendApplyVO">
+        select u.phone      as phone,
+               u.username   as friendName,
+               u.avatar     as friendAvatar,
+               a.status     as status
+        from user_friend_apply a
+                 left join user u on u.id = a.apply_user_id
+        where a.target_user_id = #{targetUserId} and a.`deleted` = 0 and a.status = 0
+    </select>
+</mapper>

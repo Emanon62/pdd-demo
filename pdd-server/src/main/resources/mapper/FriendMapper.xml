@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.FriendMapper">
+    <insert id="addFriend">
+        insert into user_friend (user_id, friend_id, status, create_time, update_time)
+        values (#{userId}, #{friendId}, #{status}, #{createTime}, #{updateTime})
+    </insert>
+
+
+    <select id="queryByUserIdAndFriendId" resultType="com.pdd.entity.UserFriend">
+        select * from user_friend where user_id = #{userId} and friend_id = #{friendId}
+    </select>
+
+    <select id="queryFriendList" resultType="com.pdd.vo.FriendVO">
+        select u.id, u.phone, u.username, u.avatar, u.gender
+        from user_friend f
+                 left join user u on u.id = f.friend_id
+        where f.user_id = #{userId} and f.status = 0
+    </select>
+
+    <delete id="deleteFriend">
+        delete from user_friend where user_id = #{userId} and friend_id = #{friendId}
+    </delete>
+
+    <update id="updateStatus">
+        update user_friend set status = #{status}, update_time = now()
+        where user_id = #{userId} and friend_id = #{friendId}
+    </update>
+</mapper>

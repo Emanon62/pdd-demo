@@ -1,25 +1,31 @@
 package com.pdd.config;
 
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.*;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
-import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 
 
 @Configuration
+@Slf4j
 public class SeckillMqConfig {
 
     /**
-     * RabbitMQ 使用 JSON 序列化（默认 Java 序列化，消息不可读且依赖类版本）
-     * Spring Boot 会自动把它应用到 RabbitTemplate 与 Listener 容器
+     * 发送端可靠性配置：开启 mandatory + 注册路由失败回调。
+     * 消息路由不到任何队列时（交换机/绑定配置错误）会触发回调，避免静默丢消息。
      */
-    @Bean
-    public MessageConverter jacksonMessageConverter(ObjectMapper objectMapper) {
-        return new Jackson2JsonMessageConverter(objectMapper);
+    @Autowired
+    public void configureRabbitTemplate(RabbitTemplate rabbitTemplate) {
+        rabbitTemplate.setMandatory(true);
+        rabbitTemplate.setReturnsCallback(returned -> log.warn(
+                "消息路由失败(无队列接收): exchange={}, routingKey={}, messageId={}, replyText={}",
+                returned.getExchange(), returned.getRoutingKey(),
+                returned.getMessage().getMessageProperties().getCorrelationId(),
+                returned.getReplyText()));
     }
 
     //秒杀交换机
@@ -28,6 +34,7 @@ public class SeckillMqConfig {
     //秒杀队列
     public static final String SECKILL_QUEUE = "seckill.order.queue";
 
+    //秒杀路由键
     public static final String SECKILL_ROUTING_KEY = "seckill.order";
 
     @Bean

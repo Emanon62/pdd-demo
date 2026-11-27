@@ -6,6 +6,8 @@ import com.pdd.result.Result;
 import com.pdd.service.CommentUserService;
 import com.pdd.vo.CommentPublishVO;
 import com.pdd.vo.CommentVO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 @RestController
 @RequestMapping("/user/comment")
+@Tag(name = "用户评价", description = "用户评价相关接口")
+
 public class CommentUserController {
 
     @Autowired
@@ -28,6 +32,7 @@ public class CommentUserController {
      * 发表商品评价
      */
     @PostMapping
+    @Operation(summary = "发表商品评价", description = "发表商品评价")
     public Result<CommentPublishVO> publishComment(@RequestBody CommentDTO commentDTO) {
         log.info("发表商品评价：{}", commentDTO);
         CommentPublishVO vo = commentUserService.publishComment(commentDTO);
@@ -40,6 +45,7 @@ public class CommentUserController {
      * 分页查询商品评价列表（无需登录）
      */
     @GetMapping("/list/{productId}")
+    @Operation(summary = "分页查询商品评价列表（无需登录）", description = "分页查询商品评价列表（无需登录）")
     public Result<PageResult<CommentVO>> getCommentList(@PathVariable Long productId,
                                                         @RequestParam(defaultValue = "1") Integer page,
                                                         @RequestParam(defaultValue = "10") Integer size) {

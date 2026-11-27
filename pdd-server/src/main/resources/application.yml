@@ -31,6 +31,10 @@ spring:
     username: ${pdd.rabbitmq.username}
     password: ${pdd.rabbitmq.password}
     virtual-host: ${pdd.rabbitmq.virtual-host}
+    publisher-confirm-type: correlated   # 发送端确认：broker 接收后回 ack/nack
+    publisher-returns: true              # 开启路由失败返回回调
+    template:
+      mandatory: true                    # 路由不到任何队列时不静默丢弃，触发 return
     listener:
       simple:
         concurrency: 10     # 并发消费者线程数

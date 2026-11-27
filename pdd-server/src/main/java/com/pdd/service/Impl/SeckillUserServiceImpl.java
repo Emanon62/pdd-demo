@@ -22,6 +22,7 @@ import com.pdd.vo.SeckillVO;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -35,6 +36,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Slf4j
 @Service
@@ -58,8 +60,13 @@ public class SeckillUserServiceImpl implements SeckillUserService {
     /** 秒杀 Lua 脚本：启动时加载一次，避免每次下单重复读文件 */
     private final DefaultRedisScript<Long> seckillScript = new DefaultRedisScript<>();
 
+    /** MQ 发送最大重试次数 */
+    private static final int MAX_SEND_RETRY = 3;
+    /** 等待 broker confirm 的超时（秒） */
+    private static final long CONFIRM_TIMEOUT_SECONDS = 2;
+
     @PostConstruct
-    public void initSeckillScript() {
+    public void initSeckillScript() {//初始化秒杀脚本
         seckillScript.setLocation(new ClassPathResource("lua/seckill.lua"));
         seckillScript.setResultType(Long.class);
     }
@@ -176,22 +183,81 @@ public class SeckillUserServiceImpl implements SeckillUserService {
             return Result.error(ResultCode.INTERNAL_ERROR, "秒杀服务繁忙，请稍后再试");
         }
         if (code == 1) {
-            return Result.error(ResultCode.SECKILL_OUT_OF_STOCK);
+            return Result.error(ResultCode.SECKILL_OUT_OF_STOCK, "库存不足");
         }
         if (code == 2) {
-            return Result.error(ResultCode.Dont_REPEAT_ORDER);
+            return Result.error(ResultCode.Dont_REPEAT_ORDER, "不要重复下单");
         }
 
         // 4. 组装消息发送 MQ，异步创建订单
         SeckillMessage msg = new SeckillMessage();
-        msg.setMessageId(String.valueOf(IdUtil.getSnowflakeNextId()));//消息id
+        msg.setMessageId(String.valueOf(IdUtil.getSnowflakeNextId()));//消息id，防止 MQ 消息重复
         msg.setSeckillId(seckillId);
         msg.setUserId(userId);
         msg.setAddressId(addressId);
         msg.setQuantity(quantity);
-        // 发送消息到 MQ
-        rabbitTemplate.convertAndSend(SeckillMqConfig.SECKILL_EXCHANGE, SeckillMqConfig.SECKILL_ROUTING_KEY, msg);
+
+        // 发送消息到 MQ（publisher confirm：失败重试 3 次，最终失败回滚 Redis 预扣）
+        if (!sendWithRetry(msg)) {
+            compensateSendFailure(msg);
+            return Result.error(ResultCode.INTERNAL_ERROR, "秒杀服务繁忙，请稍后再试");
+        }
         return Result.okWithMessage("秒杀排队中,等待结果");
+    }
+
+    /**
+     * 发送秒杀消息（带 publisher confirm）。
+     * 同一 messageId 最多重试 {@link #MAX_SEND_RETRY} 次；
+     * 成功 = broker ack 且未被 return（路由失败）；nack / 超时 / 发送异常则重试。
+     */
+    private boolean sendWithRetry(SeckillMessage msg) {
+        for (int attempt = 0; attempt < MAX_SEND_RETRY; attempt++) {
+            CorrelationData cd = new CorrelationData(msg.getMessageId());
+            try {
+                rabbitTemplate.convertAndSend(
+                        SeckillMqConfig.SECKILL_EXCHANGE, SeckillMqConfig.SECKILL_ROUTING_KEY, msg, cd);
+                CorrelationData.Confirm confirm = cd.getFuture().get(CONFIRM_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                if (confirm != null && confirm.isAck() && cd.getReturned() == null) {
+                    return true;
+                }
+                log.warn("秒杀消息发送未成功(nack 或路由失败)，重试 {}/{}, messageId={}",
+                        attempt + 1, MAX_SEND_RETRY, msg.getMessageId());
+            } catch (TimeoutException e) {
+                log.warn("等待 broker confirm 超时，重试 {}/{}, messageId={}",
+                        attempt + 1, MAX_SEND_RETRY, msg.getMessageId());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.warn("发送秒杀消息被中断, messageId={}", msg.getMessageId());
+                return false;
+            } catch (Exception e) {
+                log.warn("发送秒杀消息异常，重试 {}/{}, messageId={}",
+                        attempt + 1, MAX_SEND_RETRY, msg.getMessageId(), e);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 消息发送最终失败后的补偿：先查单，订单不存在才回滚 Redis 预扣。
+     * 查单是为了避免「消息其实已送达并建单、但 confirm 回包丢失」时误回滚导致库存虚增。
+     */
+    private void compensateSendFailure(SeckillMessage msg) {
+        Long seckillId = msg.getSeckillId();
+        Long userId = msg.getUserId();
+        int quantity = msg.getQuantity() == null ? 1 : msg.getQuantity();
+
+        if (seckillId != null && userId != null
+                && orderUserMapper.selectSeckillById(seckillId, userId) != null) {
+            log.warn("秒杀消息发送最终失败，但订单已存在，跳过回滚: messageId={}", msg.getMessageId());
+            return;
+        }
+
+        String stockKey = String.format(RedisConstants.FLASH_STOCK_KEY, seckillId);
+        String orderKey = String.format(RedisConstants.FLASH_ORDER_KEY, seckillId);
+        stringRedisTemplate.opsForValue().increment(stockKey, quantity);
+        stringRedisTemplate.opsForSet().remove(orderKey, String.valueOf(userId));
+        log.warn("秒杀消息发送最终失败，已回滚 Redis 预扣: messageId={}, seckillId={}, userId={}, quantity={}",
+                msg.getMessageId(), seckillId, userId, quantity);
     }
 
     /**

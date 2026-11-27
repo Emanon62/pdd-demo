@@ -58,7 +58,7 @@ public class UserServiceImpl implements UserService {
         }
         // 3.校验60秒内是否已发送
         String limitKey = String.format(RedisConstants.LOGIN_CODE_LIMIT_KEY, type, phone);
-        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(limitKey))) {
+        if (stringRedisTemplate.hasKey(limitKey)) {
             return Result.error(ResultCode.TOO_MANY_REQUESTS, "发送过于频繁，请60秒后再试");
         }
         // 4.生成验证码
@@ -92,7 +92,7 @@ public class UserServiceImpl implements UserService {
             return Result.error(ResultCode.BAD_REQUEST, "手机号或密码错误");
         }
 
-        //校验成功
+        //校验成功,随机生成token,并保存到Redis
         String token = UUID.randomUUID().toString(true);//通过UUID生成token,并去掉横线
         // Redis: token:access:{token} → userId，TTL 7200s
         String tokenKey = String.format(RedisConstants.TOKEN_KEY, token);
@@ -361,10 +361,10 @@ public class UserServiceImpl implements UserService {
         if (page == null || page < 1) page = 1;
         if (size == null || size < 1) size = 10;
         size = Math.min(size, 100);// 最多返回 100 条记录
-        //2. 查询用户列表
+        // 2.@Todo 优化分页查询用户列表
         int offset = (page - 1) * size;
         List<User> users = userMapper.selectListByPage(offset, size, phone, status);
-        long total = userMapper.countByPhoneAndStatus(phone, status);
+        long total = userMapper.countByPhoneAndStatus(phone, status);// 查询总条数
         //3. 转换VO
         List<UserVO> userVOs = users.stream()
                 .map(user -> UserVO.builder()

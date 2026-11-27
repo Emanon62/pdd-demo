@@ -39,7 +39,7 @@ public class RefreshInterceptor implements HandlerInterceptor {
 
         // 2. 查 Redis 是否存在
         String tokenKey = String.format(RedisConstants.TOKEN_KEY, token);
-        String userIdStr = stringRedisTemplate.opsForValue().get(tokenKey);
+        String userIdStr = stringRedisTemplate.opsForValue().get(tokenKey);//从Redis中获取userId
         if (!StringUtils.hasText(userIdStr)) {
             // Token 不存在或已过期，放行（由 JwtTokenInterceptor 返回 401）
             return true;

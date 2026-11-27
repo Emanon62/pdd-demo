@@ -62,6 +62,7 @@ public class SeckillConsumer {
      * 用 messageId 做幂等标记，返回 true 表示首次处理
      */
     private boolean markConsumed(SeckillMessage message) {
+        // 消息 ID 为空时退化为每次都处理（兼容旧消息）
         if (message.getMessageId() == null) {
             return true; // 无 ID 时退化为每次都处理（兼容旧消息）
         }

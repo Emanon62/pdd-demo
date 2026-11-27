@@ -7,6 +7,8 @@ import com.pdd.service.ProductService;
 import com.pdd.vo.CategoryVO;
 import com.pdd.vo.ProductDetailVO;
 import com.pdd.vo.ProductVO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -16,6 +18,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/user")
+@Tag(name = "用户商品管理", description = "用户商品管理相关接口")
 public class ShopUserController {
 
     @Autowired
@@ -29,6 +32,7 @@ public class ShopUserController {
      * 无需登录
      */
     @GetMapping("/category/list")
+    @Operation(summary = "查询全部分类列表")
     public Result<List<CategoryVO>> getCategoryList() {
         log.info("查询全部分类列表");
         return categoryService.getCategoryList();
@@ -39,6 +43,7 @@ public class ShopUserController {
      * 无需登录
      */
     @GetMapping("/shop/list")
+    @Operation(summary = "分页查询普通商品列表")
     public Result<PageResult<ProductVO>> getProductList(
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false, defaultValue = "1") Integer page,
@@ -54,6 +59,7 @@ public class ShopUserController {
      * 无需登录
      */
     @GetMapping("/shop/search")
+    @Operation(summary = "商品关键词模糊搜索")
     public Result<PageResult<ProductVO>> searchProducts(
             @RequestParam String keyword,
             @RequestParam(required = false, defaultValue = "1") Integer page,
@@ -67,6 +73,7 @@ public class ShopUserController {
      * 无需登录
      */
     @GetMapping("/shop/home")
+    @Operation(summary = "首页随机分页查询商品（不按分类筛选）")
     public Result<PageResult<ProductVO>> getHomeProducts(
             @RequestParam(required = false, defaultValue = "1") Integer page,
             @RequestParam(required = false, defaultValue = "10") Integer size) {
@@ -79,6 +86,7 @@ public class ShopUserController {
      * 无需登录
      */
     @GetMapping("/shop/{id}")
+    @Operation(summary = "查询商品详情")
     public Result<ProductDetailVO> getProductDetail(@PathVariable Long id) {
         log.info("查询商品详情：id={}", id);
         return productService.getProductDetail(id);

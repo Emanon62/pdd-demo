@@ -36,17 +36,22 @@
         </trim>
     </insert>
 
-    <!-- 分页查询商品列表 -->
+    <!-- 分页查询商品列表（延迟关联，缓解深分页 + 大字段） -->
     <select id="selectPage" resultType="com.pdd.entity.Product">
-        select id, name, category_id, price, stock, description, main_image, sales, status, create_time
+        select p.id, p.name, p.category_id, p.price, p.stock, p.description,
+        p.main_image, p.sales, p.status, p.create_time
+        from product p
+        inner join (
+        select id
         from product
         where status = 1 and deleted = 0
         <if test="categoryId != null">
-            and (category_id = #{categoryId}
-                 or category_id in (select id from category where parent_id = #{categoryId} and status = 1))
+            and category_id = #{categoryId}
         </if>
-        order by ${sort} ${order}
+        order by ${sort} ${order}, id ${order}
         limit #{offset}, #{limit}
+        ) t on t.id = p.id
+        order by ${sort} ${order}, id ${order}
     </select>
 
     <!-- 统计商品总数 -->

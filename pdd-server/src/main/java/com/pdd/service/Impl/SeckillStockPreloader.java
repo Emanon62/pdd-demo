@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * 秒杀预热：应用启动时把启用中的秒杀活动库存与元数据写入 Redis。
  * 库存用 SETNX，避免重启覆盖已扣减的库存；下单时仍有懒加载兜底。
+ * ApplicationRunner：应用启动时执行，确保在应用启动时执行预热逻辑。
  */
 @Slf4j
 @Component
@@ -51,7 +52,9 @@ public class SeckillStockPreloader implements ApplicationRunner {
             log.warn("秒杀预热失败，下单时将懒加载兜底", e);
         }
     }
-
+    /**
+     * 秒杀预热：把启用中的秒杀活动库存与元数据写入 Redis，避免重启覆盖已扣减的库存；下单时仍有懒加载兜底
+     */
     private void warmUp(SeckillVO vo) {
         // 已结束的秒杀活动不预热库存
         if (vo.getEndTime().isBefore(LocalDateTime.now())) {
@@ -63,7 +66,7 @@ public class SeckillStockPreloader implements ApplicationRunner {
         // 分布式锁：按活动 id 加锁，避免多实例重复预热
         RLock lock = redissonClient.getLock("seckill:preload:lock:" + vo.getId());
         try {
-            boolean acquire = lock.tryLock(3, 10, TimeUnit.SECONDS);
+            boolean acquire = lock.tryLock(3, 10, TimeUnit.SECONDS);// 尝试获取锁，最多等待 3 秒，锁持有时间为 10 秒
             if (!acquire) {
                 return;
             }

@@ -44,7 +44,10 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
                         "/user/shop/*",
                         "/user/seckill/list",
                         "/user/comment/list/*",
-                        "/admin/**"
+                        "/admin/**",
+                        "/v3/api-docs/**",
+                        "/swagger-ui/**",
+                        "/webjars/**"
                 )
                 .order(1);
 

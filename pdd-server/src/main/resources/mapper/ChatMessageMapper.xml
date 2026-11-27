@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pdd.mapper.ChatMessageMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into chat_message (sender_id, receiver_id, content, type, status, sender_deleted, receiver_deleted, client_msg_id, create_time)
+        values (#{senderId}, #{receiverId}, #{content}, #{type}, #{status}, #{senderDeleted}, #{receiverDeleted}, #{clientMsgId}, #{createTime})
+    </insert>
+    <!-- 游标分页：lastId 为空查最新一页；否则查比 lastId 更早的 size 条 -->
+    <select id="queryHistory" resultType="com.pdd.entity.ChatMessage">
+        select * from chat_message
+        where (
+        (sender_id = #{userId} and receiver_id = #{friendId} and sender_deleted = 0)
+        or (sender_id = #{friendId} and receiver_id = #{userId} and receiver_deleted = 0)
+        )
+        <if test="lastId != null">
+            and id &lt; #{lastId}
+        </if>
+        order by id desc
+        limit #{size}
+    </select>
+</mapper>

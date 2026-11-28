@@ -36,7 +36,6 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 @Slf4j
 @Service
@@ -60,15 +59,29 @@ public class SeckillUserServiceImpl implements SeckillUserService {
     /** 秒杀 Lua 脚本：启动时加载一次，避免每次下单重复读文件 */
     private final DefaultRedisScript<Long> seckillScript = new DefaultRedisScript<>();
 
-    /** MQ 发送最大重试次数 */
+    /** MQ 同步发送最大重试次数（仅连接异常等同步失败场景；broker confirm 走异步回调） */
     private static final int MAX_SEND_RETRY = 3;
-    /** 等待 broker confirm 的超时（秒） */
-    private static final long CONFIRM_TIMEOUT_SECONDS = 2;
 
     @PostConstruct
     public void initSeckillScript() {//初始化秒杀脚本
         seckillScript.setLocation(new ClassPathResource("lua/seckill.lua"));
         seckillScript.setResultType(Long.class);
+    }
+
+    @PostConstruct
+    public void initConfirmCallback() {//注册异步 confirm 回调：失败回滚 Redis 预扣，不阻塞下单线程
+        rabbitTemplate.setConfirmCallback((correlationData, ack, cause) -> {
+            // 只处理秒杀消息；聊天等消息共用同一个 RabbitTemplate，直接忽略
+            if (!(correlationData instanceof SeckillCorrelationData)) {
+                return;
+            }
+            SeckillMessage msg = ((SeckillCorrelationData) correlationData).message;
+            // ack 但被 return（路由失败）也算失败：消息没进队列，需回滚预扣
+            if (!ack || correlationData.getReturned() != null) {
+                log.warn("秒杀消息发送未成功(nack 或路由失败)，回滚 Redis 预扣: messageId={}", msg.getMessageId());
+                compensateSendFailure(msg);
+            }
+        });
     }
 
     /**
@@ -197,7 +210,7 @@ public class SeckillUserServiceImpl implements SeckillUserService {
         msg.setAddressId(addressId);
         msg.setQuantity(quantity);
 
-        // 发送消息到 MQ（publisher confirm：失败重试 3 次，最终失败回滚 Redis 预扣）
+        // 发送消息到 MQ（同步发送异常重试；broker confirm 走异步回调，不阻塞）
         if (!sendWithRetry(msg)) {
             compensateSendFailure(msg);
             return Result.error(ResultCode.INTERNAL_ERROR, "秒杀服务繁忙，请稍后再试");
@@ -206,31 +219,19 @@ public class SeckillUserServiceImpl implements SeckillUserService {
     }
 
     /**
-     * 发送秒杀消息（带 publisher confirm）。
-     * 同一 messageId 最多重试 {@link #MAX_SEND_RETRY} 次；
-     * 成功 = broker ack 且未被 return（路由失败）；nack / 超时 / 发送异常则重试。
+     * 发送秒杀消息：仅对「同步发送异常」做有限重试。
+     * broker 是否收到（confirm）由 {@link #initConfirmCallback()} 异步回调处理，
+     * 不再用 {@code getFuture().get()} 阻塞下单线程。
      */
     private boolean sendWithRetry(SeckillMessage msg) {
         for (int attempt = 0; attempt < MAX_SEND_RETRY; attempt++) {
-            CorrelationData cd = new CorrelationData(msg.getMessageId());
             try {
                 rabbitTemplate.convertAndSend(
-                        SeckillMqConfig.SECKILL_EXCHANGE, SeckillMqConfig.SECKILL_ROUTING_KEY, msg, cd);
-                CorrelationData.Confirm confirm = cd.getFuture().get(CONFIRM_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                if (confirm != null && confirm.isAck() && cd.getReturned() == null) {
-                    return true;
-                }
-                log.warn("秒杀消息发送未成功(nack 或路由失败)，重试 {}/{}, messageId={}",
-                        attempt + 1, MAX_SEND_RETRY, msg.getMessageId());
-            } catch (TimeoutException e) {
-                log.warn("等待 broker confirm 超时，重试 {}/{}, messageId={}",
-                        attempt + 1, MAX_SEND_RETRY, msg.getMessageId());
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                log.warn("发送秒杀消息被中断, messageId={}", msg.getMessageId());
-                return false;
+                        SeckillMqConfig.SECKILL_EXCHANGE, SeckillMqConfig.SECKILL_ROUTING_KEY,
+                        msg, new SeckillCorrelationData(msg.getMessageId(), msg));
+                return true;
             } catch (Exception e) {
-                log.warn("发送秒杀消息异常，重试 {}/{}, messageId={}",
+                log.warn("秒杀消息发送异常，重试 {}/{}, messageId={}",
                         attempt + 1, MAX_SEND_RETRY, msg.getMessageId(), e);
             }
         }
@@ -392,5 +393,17 @@ public class SeckillUserServiceImpl implements SeckillUserService {
 
         log.info("MQ秒杀订单创建成功 userId={},orderNo={}", userId, orderNo);
         return Result.okWithMessage("下单成功");
+    }
+
+    /**
+     * 携带秒杀消息的 CorrelationData：异步 confirm 回调里用它定位要回滚的消息。
+     */
+    private static class SeckillCorrelationData extends CorrelationData {
+        private final SeckillMessage message;
+
+        SeckillCorrelationData(String id, SeckillMessage message) {
+            super(id);
+            this.message = message;
+        }
     }
 }
